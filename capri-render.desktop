@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Capri Render
+Comment=Drag zip paket render, klik Render Semua
+Exec=python3 /home/zareva/.local/share/capri-render/capri_render.py
+Icon=video-x-generic
+Terminal=false
+Categories=AudioVideo;Video;
