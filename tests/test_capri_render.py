@@ -139,6 +139,7 @@ def test_clara_plan():
     m=cr.parse_manifest({"title":"Bayangan","folder":"bayangan-clara","skill":"roblox-animation-clara","spec":"project/storyboard.json","render_output":"out/bayangan.mp4","audio":"project/bayangan.mp3","final_output":"bayangan-terlambat.mp4","engine":"clara","project_name":"bayangan"})
     plan=cr.build_plan(m,Path("/tmp/x.zip")); assert [s.name for s in plan]==["Ekstrak","Setup","Preview","Render","Mux","Verifikasi"]
     assert "produce.py" in " ".join(plan[3].argv)
+    assert "--gl=swangle" in plan[2].argv and "--concurrency=1" in plan[2].argv
 
 if __name__ == "__main__":
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
