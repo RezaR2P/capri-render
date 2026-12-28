@@ -26,6 +26,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -53,6 +54,8 @@ class Manifest:
     audio: str  # relatif terhadap folder paket, mis. "project/cahaya-sfx.mp3"
     final_output: str
     videos_dir: str = DEFAULT_VIDEOS_DIR
+    engine: str = "claude-animation"
+    project_name: str = ""
     manifest_version: int = MANIFEST_VERSION
     detected: bool = False  # True bila hasil deteksi zip lama (wajib konfirmasi)
     notes: list = field(default_factory=list)
@@ -83,6 +86,7 @@ class Manifest:
 
     @property
     def render_path(self) -> Path:
+        if self.engine=="clara": return self.studio_dir / self.render_output
         return self.project_dir / self.render_output
 
     @property
@@ -93,6 +97,10 @@ class Manifest:
     def final_path(self) -> Path:
         return self.package_dir / self.final_output
 
+    @property
+    def studio_dir(self): return Path("~/roblox-animation-studio").expanduser()
+    @property
+    def clara_project_dir(self): return self.studio_dir/"projects"/self.project_name
     @property
     def thumbnail_path(self) -> Path:
         return self.package_dir / "thumbnail.jpg"
@@ -143,12 +151,14 @@ def parse_manifest(data: dict) -> Manifest:
         caption=str(data.get("caption", "")),
         folder=_check_simple_name(data["folder"], "folder"),
         skill=_check_simple_name(data["skill"], "skill"),
-        spec=_check_simple_name(data["spec"], "spec"),
-        render_output=_check_simple_name(data["render_output"], "render_output"),
+        spec=_check_relative_path(data["spec"], "spec"),
+        render_output=_check_relative_path(data["render_output"], "render_output"),
         audio=_check_relative_path(data["audio"], "audio"),
         final_output=_check_simple_name(data["final_output"], "final_output"),
         videos_dir=videos_dir,
         manifest_version=version,
+        engine=_check_simple_name(data.get("engine","claude-animation"),"engine"),
+        project_name=_check_simple_name(data["project_name"],"project_name") if data.get("project_name") else "",
     )
 
 
@@ -288,6 +298,16 @@ class Step:
 
 def build_plan(m: Manifest, zip_path: Path) -> list:
     """Rencana langkah tetap. Semua argv terstruktur, tanpa shell."""
+    if m.engine == "clara":
+        if not m.project_name: raise ManifestError("Manifest Clara wajib project_name")
+        return [
+        Step("Ekstrak", None),
+        Step("Setup", None),
+        Step("Preview", ["npx","remotion","render","src/index.ts","Final",f"out/{m.project_name}-board","--props="+f"projects/{m.project_name}/storyboard.json","--sequence","--image-format=jpeg","--scale=0.4","--gl=angle","--concurrency=3","--timeout=180000"], cwd=m.studio_dir),
+        Step("Render", [str(m.studio_dir/".venv/bin/python"),"scripts/produce.py",m.project_name,"--reuse","--no-music"], cwd=m.studio_dir),
+        Step("Mux", None),
+        Step("Verifikasi", ["ffprobe","-v","error","-show_entries","format=duration","-show_entries","stream=codec_name,width,height,r_frame_rate",str(m.final_path)]),
+        ]
     return [
         Step("Ekstrak", None),
         Step("Setup", ["bash", str(m.setup_script)]),
@@ -331,7 +351,19 @@ def run_plan(m: Manifest, zip_path: Path, log, on_stage=lambda name, state: None
         try:
             if step.name == "Ekstrak":
                 safe_extract(zip_path, m.videos_path, log)
-                check_skill_present(m)
+                if m.engine != "clara": check_skill_present(m)
+            elif step.argv is None and m.engine=="clara" and step.name=="Setup":
+                if not (m.studio_dir/"scripts/produce.py").is_file():
+                    skill=Path("~/roblox-animation-skill").expanduser()
+                    if not skill.exists():
+                        subprocess.run(["git","clone","https://github.com/Clara-Vale-Studio/roblox-animation.git",str(skill)],check=True)
+                    subprocess.run(["bash",str(skill/"install.sh")],check=True)
+                dest=m.clara_project_dir; dest.parent.mkdir(parents=True,exist_ok=True)
+                if dest.exists(): shutil.rmtree(dest)
+                shutil.copytree(m.project_dir,dest); log(f"Project Clara disalin ke {dest}")
+            elif step.argv is None and m.engine=="clara" and step.name=="Mux":
+                if not m.render_path.is_file(): raise ManifestError(f"Hasil Clara tidak ada: {m.render_path}")
+                shutil.copy2(m.render_path,m.final_path); log(f"Final disalin ke {m.final_path} (audio+SFX sudah dari Clara)")
             else:
                 proc = subprocess.Popen(
                     step.argv, cwd=str(step.cwd) if step.cwd else None,
@@ -398,7 +430,7 @@ def run_gui():  # pragma: no cover - butuh display
                 self.done.emit(False, str(e))
 
     class Window(QWidget):
-        STAGES = ["Ekstrak", "Setup", "Render", "Mux", "Verifikasi"]
+        STAGES = ["Ekstrak", "Setup", "Preview", "Render", "Mux", "Verifikasi"]
 
         def __init__(self):
             super().__init__()

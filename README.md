@@ -84,6 +84,15 @@ Taruh di dalam zip sebagai `<folder>/manifest.json`:
 Aturan paket tetap: paket render hanya dibuat setelah suara + JSON timing
 final dari Reza, supaya tidak render dua kali.
 
+### Engine Clara
+
+Manifest dengan `"engine": "clara"` dan `"project_name"` memakai
+Clara-Vale-Studio/roblox-animation: app setup studio bila belum ada,
+menyalin project, render preview storyboard, render final dengan
+`produce.py`, lalu menyalin final ke folder paket. Audio/SFX sudah jadi
+dari Clara, jadi tidak ada mux terpisah. Paket lama tanpa `engine`
+tetap memakai alur skill `/roblox`/`kurzgesagt`.
+
 ## Keamanan
 
 - App hanya menjalankan langkah tetap dengan argumen terstruktur, bukan
