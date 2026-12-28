@@ -141,6 +141,20 @@ def test_clara_plan():
     assert "produce.py" in " ".join(plan[3].argv)
     assert "--gl=swangle" in plan[2].argv and "--concurrency=1" in plan[2].argv
 
+def test_patch_clara_export_script_swangle():
+    studio = Path(tempfile.mkdtemp())
+    scripts = studio / "scripts"; scripts.mkdir()
+    export = scripts / "export.sh"
+    export.write_text("npx remotion render --gl=angle --concurrency=3\n", encoding="utf-8")
+    logs = []
+    cr.patch_clara_export_script(studio, logs.append)
+    text = export.read_text(encoding="utf-8")
+    assert "--gl=swangle" in text and "--gl=angle" not in text.replace("--gl=swangle", "")
+    assert "--concurrency=1" in text and "--concurrency=3" not in text
+    # Idempoten: jalan kedua tidak mengubah isi lagi.
+    cr.patch_clara_export_script(studio, logs.append)
+    assert export.read_text(encoding="utf-8") == text
+
 if __name__ == "__main__":
     tests = [(k, v) for k, v in sorted(globals().items()) if k.startswith("test_")]
     failed = 0
