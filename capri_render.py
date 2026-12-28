@@ -341,6 +341,33 @@ def check_skill_present(m: Manifest):
         )
 
 
+def patch_clara_export_script(studio_dir: Path, log=lambda msg: None) -> Path:
+    """Paksa render final Clara memakai software renderer.
+
+    produce.py memanggil scripts/export.sh, yang di upstream masih memakai
+    --gl=angle --concurrency=3. Di laptop Reza WebGL GPU mati di Chrome
+    Headless Shell, jadi Setup mengubahnya ke swangle/concurrency 1 sebelum
+    Preview/Render. Idempoten: aman dijalankan berulang.
+    """
+    export_script = studio_dir / "scripts" / "export.sh"
+    if not export_script.is_file():
+        raise ManifestError(
+            "scripts/export.sh Clara tidak ditemukan:\n"
+            f"  {export_script}\n"
+            "Studio Clara belum terinstall sempurna. Jalankan install.sh Clara dulu."
+        )
+    text = export_script.read_text(encoding="utf-8")
+    patched = text.replace("--gl=angle", "--gl=swangle").replace(
+        "--concurrency=3", "--concurrency=1"
+    )
+    if patched != text:
+        export_script.write_text(patched, encoding="utf-8")
+        log(f"export.sh Clara dipatch ke --gl=swangle --concurrency=1: {export_script}")
+    else:
+        log(f"export.sh Clara sudah swangle/concurrency 1: {export_script}")
+    return export_script
+
+
 def run_plan(m: Manifest, zip_path: Path, log, on_stage=lambda name, state: None):
     """Jalankan semua langkah. log(str) menerima baris log."""
     steps = build_plan(m, zip_path)
@@ -358,6 +385,7 @@ def run_plan(m: Manifest, zip_path: Path, log, on_stage=lambda name, state: None
                     if not skill.exists():
                         subprocess.run(["git","clone","https://github.com/Clara-Vale-Studio/roblox-animation.git",str(skill)],check=True)
                     subprocess.run(["bash",str(skill/"install.sh")],check=True)
+                patch_clara_export_script(m.studio_dir, log)
                 dest=m.clara_project_dir; dest.parent.mkdir(parents=True,exist_ok=True)
                 if dest.exists(): shutil.rmtree(dest)
                 shutil.copytree(m.project_dir,dest); log(f"Project Clara disalin ke {dest}")
