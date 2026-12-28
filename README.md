@@ -92,6 +92,7 @@ menyalin project, render preview storyboard, render final dengan
 `produce.py`, lalu menyalin final ke folder paket. Audio/SFX sudah jadi
 dari Clara, jadi tidak ada mux terpisah. Paket lama tanpa `engine`
 tetap memakai alur skill `/roblox`/`kurzgesagt`.
+Preview Clara memakai `--gl=swangle --concurrency=1` (software renderer) agar WebGL tetap jalan di Chrome Headless Shell yang GPU-nya mati.
 
 ## Keamanan
 

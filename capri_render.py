@@ -303,7 +303,7 @@ def build_plan(m: Manifest, zip_path: Path) -> list:
         return [
         Step("Ekstrak", None),
         Step("Setup", None),
-        Step("Preview", ["npx","remotion","render","src/index.ts","Final",f"out/{m.project_name}-board","--props="+f"projects/{m.project_name}/storyboard.json","--sequence","--image-format=jpeg","--scale=0.4","--gl=angle","--concurrency=3","--timeout=180000"], cwd=m.studio_dir),
+        Step("Preview", ["npx","remotion","render","src/index.ts","Final",f"out/{m.project_name}-board","--props="+f"projects/{m.project_name}/storyboard.json","--sequence","--image-format=jpeg","--scale=0.4","--gl=swangle","--concurrency=1","--timeout=180000"], cwd=m.studio_dir),
         Step("Render", [str(m.studio_dir/".venv/bin/python"),"scripts/produce.py",m.project_name,"--reuse","--no-music"], cwd=m.studio_dir),
         Step("Mux", None),
         Step("Verifikasi", ["ffprobe","-v","error","-show_entries","format=duration","-show_entries","stream=codec_name,width,height,r_frame_rate",str(m.final_path)]),
